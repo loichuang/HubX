@@ -18,3 +18,11 @@ class Source(Protocol):
     def list_events(self, start: date, end: date) -> list[Event]:
         """Events from the start day to the end day, both included."""
         ...
+
+    def set_task_completed(self, task_id: str, completed: bool) -> Task:
+        """Check (True) or uncheck (False) one reminder, and return it as it is now.
+
+        Never deletes: a checked reminder stays in its list, among the completed ones.
+        Raises LookupError if no reminder has this id.
+        """
+        ...

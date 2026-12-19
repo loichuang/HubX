@@ -34,3 +34,17 @@ export async function saveLayout(layout: LayoutEntry[]): Promise<void> {
     throw new Error(`PUT /api/layout failed: ${response.status}`);
   }
 }
+
+// Checks (true) or unchecks (false) one task in Reminders, and returns it as saved.
+export async function setTaskCompleted(id: string, completed: boolean): Promise<Task> {
+  // The id comes from Apple and may hold characters that have a meaning in an address.
+  const response = await fetch(`/api/tasks/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ completed }),
+  });
+  if (!response.ok) {
+    throw new Error(`PATCH /api/tasks/${id} failed: ${response.status}`);
+  }
+  return response.json();
+}

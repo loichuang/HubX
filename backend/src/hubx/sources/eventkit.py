@@ -8,7 +8,7 @@ carry the Apple names (title(), startDate()...).
 import threading
 from datetime import date, datetime, time, timedelta
 
-from EventKit import EKEventStore
+from EventKit import EKEventStore, EKReminder
 from Foundation import NSDate, NSDateComponentUndefined
 
 from hubx.models import Event, Task
@@ -69,6 +69,18 @@ def _due_day(reminder) -> date | None:
     return date(parts.year(), parts.month(), parts.day())
 
 
+def _to_task(reminder) -> Task:
+    """Apple reminder -> Task of the contract."""
+    return Task(
+        id=reminder.calendarItemIdentifier(),
+        title=reminder.title() or "",
+        list_title=reminder.calendar().title(),
+        due=_due_day(reminder),
+        completed=bool(reminder.isCompleted()),
+        notes=reminder.notes(),
+    )
+
+
 class EventKitSource:
     def list_tasks(self) -> list[Task]:
         store = _get_store()
@@ -87,17 +99,21 @@ class EventKitSource:
         if not done.wait(timeout=10):
             raise TimeoutError("Reminders did not answer within 10 seconds")
 
-        return [
-            Task(
-                id=reminder.calendarItemIdentifier(),
-                title=reminder.title() or "",
-                list_title=reminder.calendar().title(),
-                due=_due_day(reminder),
-                completed=bool(reminder.isCompleted()),
-                notes=reminder.notes(),
-            )
-            for reminder in found
-        ]
+        return [_to_task(reminder) for reminder in found]
+
+    def set_task_completed(self, task_id: str, completed: bool) -> Task:
+        store = _get_store()
+        reminder = store.calendarItemWithIdentifier_(task_id)
+        # Calendar events have ids too: only a reminder can be checked.
+        if not isinstance(reminder, EKReminder):
+            raise LookupError(f"No reminder with id {task_id!r}")
+        # Apple fills in the completion date when checked, and clears it when unchecked.
+        reminder.setCompleted_(completed)
+        # commit=True: written to Reminders now, then iCloud carries it to the other devices.
+        saved, error = store.saveReminder_commit_error_(reminder, True, None)
+        if not saved:
+            raise RuntimeError(f"Reminders refused the change: {error}")
+        return _to_task(reminder)
 
     def list_events(self, start: date, end: date) -> list[Event]:
         store = _get_store()

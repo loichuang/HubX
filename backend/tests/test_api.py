@@ -1,13 +1,21 @@
 from datetime import date
 
+import pytest
 from fastapi.testclient import TestClient
 
 from hubx.api import layout
 from hubx.main import app
 from hubx.settings import Settings
+from hubx.sources import fake
 
 # The server answers only to its own name, see main.py.
 client = TestClient(app, base_url="http://127.0.0.1")
+
+
+@pytest.fixture(autouse=True)
+def fresh_invented_tasks():
+    # The invented tasks live as long as the server: start every test from the same three.
+    fake.reset()
 
 
 def test_tasks_follow_the_contract():
@@ -56,3 +64,27 @@ def test_layout_refuses_an_unknown_size(monkeypatch, tmp_path):
     board = [{"id": "tasks", "x": 0, "y": 0, "size": "huge"}]
     assert client.put("/api/layout", json=board).status_code == 422
     assert not (tmp_path / "layout.json").exists()
+
+
+def open_ids():
+    return [task["id"] for task in client.get("/api/tasks").json()]
+
+
+def test_checking_a_task_takes_it_off_the_list():
+    response = client.patch("/api/tasks/t1", json={"completed": True})
+    assert response.status_code == 200
+    assert response.json()["completed"] is True
+    assert open_ids() == ["t2", "t3"]
+
+
+def test_unchecking_brings_the_task_back():
+    client.patch("/api/tasks/t1", json={"completed": True})
+    response = client.patch("/api/tasks/t1", json={"completed": False})
+    assert response.json()["completed"] is False
+    assert open_ids() == ["t1", "t2", "t3"]
+
+
+def test_checking_an_unknown_task_is_a_404():
+    response = client.patch("/api/tasks/nope", json={"completed": True})
+    assert response.status_code == 404
+    assert open_ids() == ["t1", "t2", "t3"]
