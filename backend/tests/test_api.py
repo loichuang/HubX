@@ -6,7 +6,8 @@ from hubx.api import layout
 from hubx.main import app
 from hubx.settings import Settings
 
-client = TestClient(app)
+# The server answers only to its own name, see main.py.
+client = TestClient(app, base_url="http://127.0.0.1")
 
 
 def test_tasks_follow_the_contract():
