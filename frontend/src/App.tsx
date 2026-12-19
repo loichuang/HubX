@@ -1,13 +1,11 @@
-import CalendarWidget from "./widgets/calendar/CalendarWidget";
-import TasksWidget from "./widgets/tasks/TasksWidget";
+import Grid from "./layout/Grid";
 
-// The whole page. Each widget will be one component placed here.
+// The whole page: a title, then the grid that holds every widget.
 export default function App() {
   return (
-    <main>
-      <h1>HubX</h1>
-      <TasksWidget />
-      <CalendarWidget />
+    <main style={{ height: "100vh", display: "flex", flexDirection: "column" }}>
+      <h1 style={{ margin: "12px 12px 0" }}>HubX</h1>
+      <Grid />
     </main>
   );
 }

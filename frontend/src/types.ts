@@ -21,3 +21,13 @@ export interface Event {
   calendar_title: string;
   location: string | null;
 }
+
+// The only three sizes a widget can take.
+export type WidgetSize = "small" | "medium" | "large";
+
+export interface LayoutEntry {
+  id: string; // which widget
+  x: number; // top left cell, counted from the top left corner
+  y: number;
+  size: WidgetSize;
+}

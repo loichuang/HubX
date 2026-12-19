@@ -6,8 +6,9 @@ the two files must always change together.
 """
 
 from datetime import date, datetime
+from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class Task(BaseModel):
@@ -32,3 +33,14 @@ class Event(BaseModel):
     all_day: bool = False
     calendar_title: str
     location: str | None = None
+
+
+class LayoutEntry(BaseModel):
+    """Where one widget sits on the board, and how big it is."""
+
+    id: str
+    # A cell of the board, counted from the top left corner.
+    x: int = Field(ge=0)
+    y: int = Field(ge=0)
+    # The only three sizes a widget can take.
+    size: Literal["small", "medium", "large"]
