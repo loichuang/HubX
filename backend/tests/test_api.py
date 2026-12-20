@@ -3,6 +3,7 @@ from datetime import date
 import pytest
 from fastapi.testclient import TestClient
 
+from hubx import deadlines
 from hubx.api import layout
 from hubx.main import app
 from hubx.settings import Settings
@@ -18,12 +19,19 @@ def fresh_invented_tasks():
     fake.reset()
 
 
+@pytest.fixture(autouse=True)
+def temporary_database(monkeypatch, tmp_path):
+    # Every test reads the deadlines, so every test gets its own empty database:
+    # the real hubx.db must never be touched, and no test sees another's deadlines.
+    monkeypatch.setattr(deadlines, "settings", Settings(data_dir=tmp_path))
+
+
 def test_tasks_follow_the_contract():
     response = client.get("/api/tasks")
     assert response.status_code == 200
     tasks = response.json()
     assert len(tasks) == 3
-    assert set(tasks[0]) == {"id", "title", "list_title", "due", "completed", "notes"}
+    assert set(tasks[0]) == {"id", "title", "list_title", "due", "deadline", "completed", "notes"}
 
 
 def test_task_due_is_a_day_never_a_time():
@@ -88,3 +96,52 @@ def test_checking_an_unknown_task_is_a_404():
     response = client.patch("/api/tasks/nope", json={"completed": True})
     assert response.status_code == 404
     assert open_ids() == ["t1", "t2", "t3"]
+
+
+def deadline_of(task_id):
+    tasks = client.get("/api/tasks").json()
+    return next(task["deadline"] for task in tasks if task["id"] == task_id)
+
+
+def test_a_task_has_no_deadline_until_one_is_set():
+    assert deadline_of("t1") is None
+
+
+def test_a_deadline_comes_back_with_the_task():
+    response = client.put("/api/tasks/t1/deadline", json={"deadline": "2027-01-05"})
+    assert response.status_code == 200
+    assert response.json()["deadline"] == "2027-01-05"
+    assert deadline_of("t1") == "2027-01-05"
+    # The other tasks keep no deadline.
+    assert deadline_of("t2") is None
+
+
+def test_a_new_deadline_replaces_the_old_one():
+    client.put("/api/tasks/t1/deadline", json={"deadline": "2027-01-05"})
+    client.put("/api/tasks/t1/deadline", json={"deadline": "2027-01-12"})
+    assert deadline_of("t1") == "2027-01-12"
+
+
+def test_null_removes_the_deadline():
+    client.put("/api/tasks/t1/deadline", json={"deadline": "2027-01-05"})
+    response = client.put("/api/tasks/t1/deadline", json={"deadline": None})
+    assert response.json()["deadline"] is None
+    assert deadline_of("t1") is None
+
+
+def test_checking_a_task_keeps_its_deadline():
+    client.put("/api/tasks/t1/deadline", json={"deadline": "2027-01-05"})
+    response = client.patch("/api/tasks/t1", json={"completed": True})
+    assert response.json()["deadline"] == "2027-01-05"
+
+
+def test_a_deadline_for_an_unknown_task_is_a_404():
+    response = client.put("/api/tasks/nope/deadline", json={"deadline": "2027-01-05"})
+    assert response.status_code == 404
+    assert deadlines.read_deadlines() == {}
+
+
+def test_a_deadline_must_be_a_real_day():
+    response = client.put("/api/tasks/t1/deadline", json={"deadline": "2027-02-30"})
+    assert response.status_code == 422
+    assert deadline_of("t1") is None

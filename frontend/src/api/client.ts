@@ -48,3 +48,17 @@ export async function setTaskCompleted(id: string, completed: boolean): Promise<
   }
   return response.json();
 }
+
+// Sets the deadline of one task, or removes it with null. Saved by HubX only:
+// Reminders is not touched. Returns the task with its new deadline.
+export async function setTaskDeadline(id: string, deadline: string | null): Promise<Task> {
+  const response = await fetch(`/api/tasks/${encodeURIComponent(id)}/deadline`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ deadline }),
+  });
+  if (!response.ok) {
+    throw new Error(`PUT /api/tasks/${id}/deadline failed: ${response.status}`);
+  }
+  return response.json();
+}

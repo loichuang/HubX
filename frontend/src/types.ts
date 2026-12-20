@@ -8,6 +8,7 @@ export interface Task {
   title: string;
   list_title: string;
   due: string | null; // a day "YYYY-MM-DD", never a time
+  deadline: string | null; // last possible day, kept by HubX only, not by Reminders
   completed: boolean;
   notes: string | null;
 }

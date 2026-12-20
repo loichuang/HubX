@@ -1,10 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 
-import { fetchTasks, setTaskCompleted } from "../../api/client";
+import { fetchTasks, setTaskCompleted, setTaskDeadline } from "../../api/client";
 import type { Task } from "../../types";
 
 // How long a checked task stays on screen, crossed out, before it leaves the list.
 const UNDO_DELAY_MS = 3000;
+
+// Today as "YYYY-MM-DD", on this Mac's clock. Two days written this way compare
+// as text in the right order: "2027-01-05" < "2027-01-12".
+function today(): string {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+}
 
 export default function TasksWidget() {
   // What the widget remembers between two drawings.
@@ -54,6 +63,23 @@ export default function TasksWidget() {
     });
   }
 
+  function changeDeadline(id: string, deadline: string | null) {
+    // Kept to go back to it if the server refuses.
+    const before = tasks.find((task) => task.id === id)?.deadline ?? null;
+    const showDeadline = (value: string | null) =>
+      setTasks((current) =>
+        current.map((task) => (task.id === id ? { ...task, deadline: value } : task)),
+      );
+
+    // Same pattern as toggle: the screen first, then the server, back to the truth on failure.
+    showDeadline(deadline);
+    setError(null);
+    setTaskDeadline(id, deadline).catch(() => {
+      showDeadline(before);
+      setError("Deadline not saved, try again");
+    });
+  }
+
   return (
     <section>
       <h2>Tasks</h2>
@@ -71,6 +97,21 @@ export default function TasksWidget() {
             </span>
             {task.due && <small> · {task.due}</small>}
             <small> · {task.list_title}</small>
+            <br />
+            {/* Red once the last possible day has passed, unless the task is done. */}
+            <small
+              style={{
+                color: task.deadline && task.deadline < today() && !task.completed ? "red" : "inherit",
+              }}
+            >
+              deadline{" "}
+              <input
+                type="date"
+                // An empty field means no deadline: React wants "", the server wants null.
+                value={task.deadline ?? ""}
+                onChange={(event) => changeDeadline(task.id, event.target.value || null)}
+              />
+            </small>
           </li>
         ))}
       </ul>

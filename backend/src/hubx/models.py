@@ -19,6 +19,9 @@ class Task(BaseModel):
     list_title: str
     # A day, never a time: a due date is the day the task is worked on.
     due: date | None = None
+    # The last day the task can be done. Reminders has no such field: it comes
+    # from the local database (deadlines.py), never from the reminders source.
+    deadline: date | None = None
     completed: bool = False
     notes: str | None = None
 
