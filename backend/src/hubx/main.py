@@ -1,4 +1,6 @@
-"""Start the server: python -m hubx.main"""
+"""Start the server: python -m hubx.main (HUBX_RELOAD=1 to restart on every change)"""
+
+from pathlib import Path
 
 import uvicorn
 from fastapi import FastAPI
@@ -17,4 +19,13 @@ app.include_router(calendar.router, prefix="/api")
 app.include_router(layout.router, prefix="/api")
 
 if __name__ == "__main__":
-    uvicorn.run(app, host=settings.host, port=settings.port)
+    uvicorn.run(
+        # The app by its address, not the object: on each restart, the new server
+        # imports the code again, so it sees the changes.
+        "hubx.main:app",
+        host=settings.host,
+        port=settings.port,
+        reload=settings.reload,
+        # Watch the code of HubX only: this folder, src/hubx.
+        reload_dirs=[str(Path(__file__).parent)],
+    )

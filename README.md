@@ -68,6 +68,13 @@ It starts on invented data. For your own reminders and calendar:
 HUBX_SOURCE=eventkit .venv/bin/python -m hubx.main
 ```
 
+While working on the code, add `HUBX_RELOAD=1` to restart the server whenever a file of
+`src/hubx` changes:
+
+```
+HUBX_RELOAD=1 HUBX_SOURCE=eventkit .venv/bin/python -m hubx.main
+```
+
 **2. The interface**, in a second terminal:
 
 ```

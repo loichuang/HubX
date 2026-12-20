@@ -15,6 +15,9 @@ class Settings:
     # Never exposed to the network: only this Mac can reach the server.
     host: str = "127.0.0.1"
     port: int = 8000
+    # HUBX_RELOAD=1 restarts the server whenever a source file changes, for development.
+    # Off by default: the finished app has no reason to watch its own files.
+    reload: bool = os.environ.get("HUBX_RELOAD") == "1"
     # Personal files (the saved layout, later more), kept out of the repository.
     # Tests point it to a temporary folder so they never touch the real files.
     data_dir: Path = Path(os.environ.get("HUBX_DATA_DIR", DEFAULT_DATA_DIR))
