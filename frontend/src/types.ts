@@ -23,12 +23,10 @@ export interface Event {
   location: string | null;
 }
 
-// The only three sizes a widget can take.
-export type WidgetSize = "small" | "medium" | "large";
-
 export interface LayoutEntry {
   id: string; // which widget
   x: number; // top left cell, counted from the top left corner
   y: number;
-  size: WidgetSize;
+  w: number; // width in whole cells, at least 1
+  h: number; // height in whole cells, at least 1
 }

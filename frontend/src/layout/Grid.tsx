@@ -7,7 +7,7 @@ import "react-resizable/css/styles.css";
 
 import { fetchLayout, saveLayout } from "../api/client";
 import type { LayoutEntry } from "../types";
-import { SIZES, widgets, type WidgetSize } from "../widgets/registry";
+import { widgets } from "../widgets/registry";
 
 // A fixed board: the cells stretch with the window, the count never changes.
 const COLS = 6;
@@ -17,15 +17,29 @@ const GAP = 12; // pixels between two cells
 // No compaction (gaps stay), no overlap, and a drop on an occupied place is refused.
 const compactor = getCompactor(null, false, true);
 
-const ALL_SIZES = Object.keys(SIZES) as WidgetSize[];
+// The limits of one widget, for the minMaxSize rule below. The minimum comes from the
+// registry. The maximum is the room left up to the board's edge, and it also stops the
+// widget while the corner is pulled: without it, the widget follows the mouse past the
+// window and only snaps back once released. It depends on the place, so it is computed
+// again after every move.
+function withLimits(item: LayoutItem): LayoutItem {
+  const widget = widgets.find((candidate) => candidate.id === item.i)!;
+  return {
+    ...item,
+    minW: widget.minSize.w,
+    minH: widget.minSize.h,
+    maxW: COLS - item.x,
+    maxH: ROWS - item.y,
+  };
+}
 
-// The server speaks in sizes ("small"), the grid in cells (w: 1, h: 1): two translations.
+// The server and the grid both count in cells now: only the names differ (id and i).
 function toItem(entry: LayoutEntry): LayoutItem {
-  return { i: entry.id, x: entry.x, y: entry.y, ...SIZES[entry.size] };
+  return withLimits({ i: entry.id, x: entry.x, y: entry.y, w: entry.w, h: entry.h });
 }
 
 function toEntry(item: LayoutItem): LayoutEntry {
-  return { id: item.i, x: item.x, y: item.y, size: nearestSize(ALL_SIZES, item.w, item.h) };
+  return { id: item.i, x: item.x, y: item.y, w: item.w, h: item.h };
 }
 
 // Each widget of the registry, at its saved place if there is one, else at its default place.
@@ -33,31 +47,20 @@ function toEntry(item: LayoutItem): LayoutEntry {
 function buildLayout(saved: LayoutEntry[]): LayoutItem[] {
   return widgets.map((widget) => {
     const entry = saved.find((candidate) => candidate.id === widget.id);
-    return toItem(
-      entry ?? { id: widget.id, ...widget.defaultPlace, size: widget.defaultSize },
-    );
+    return toItem(entry ?? { id: widget.id, ...widget.defaultPlace });
   });
 }
 
-// The allowed size closest to what the corner is dragged to.
-function nearestSize(allowed: WidgetSize[], w: number, h: number): WidgetSize {
-  const distance = (size: WidgetSize) =>
-    Math.abs(SIZES[size].w - w) + Math.abs(SIZES[size].h - h);
-  return allowed.reduce((best, size) => (distance(size) < distance(best) ? size : best));
-}
-
-// Checked live while the corner moves: the widget jumps between its allowed sizes only,
-// and keeps its size when the next one would leave the board or cover another widget.
-const threeSizes: LayoutConstraint = {
-  name: "threeSizes",
-  constrainSize(item, w, h, _handle, { cols, maxRows, layout }) {
-    const widget = widgets.find((candidate) => candidate.id === item.i)!;
-    const snapped = { ...item, ...SIZES[nearestSize(widget.sizes, w, h)] };
-    const fits =
-      snapped.x + snapped.w <= cols &&
-      snapped.y + snapped.h <= maxRows &&
-      !layout.some((other) => other.i !== item.i && collides(snapped, other));
-    return fits ? { w: snapped.w, h: snapped.h } : { w: item.w, h: item.h };
+// The last of the three size rules, checked live while the corner moves. By then the
+// size is already in whole cells, kept on the board (gridBounds) and at least the
+// widget's minimum (minMaxSize): what is left is to refuse covering another widget.
+// A refused size leaves the widget as it was.
+const noOverlap: LayoutConstraint = {
+  name: "noOverlap",
+  constrainSize(item, w, h, _handle, { layout }) {
+    const resized = { ...item, w, h };
+    const covers = layout.some((other) => other.i !== item.i && collides(resized, other));
+    return covers ? { w: item.w, h: item.h } : { w, h };
   },
 };
 
@@ -93,7 +96,8 @@ export default function Grid() {
   // After a move or a resize, the grid has already applied every rule: keep what it gives,
   // then save it so the board looks the same on the next launch.
   function handleStop(next: Layout) {
-    const items = next.map((item) => ({ ...item }));
+    // A widget that moved has a new room left up to the edge: new limits.
+    const items = next.map(withLimits);
     setLayout(items);
     saveLayout(items.map(toEntry)).catch(console.error);
   }
@@ -111,13 +115,17 @@ export default function Grid() {
           dragConfig={{ cancel: "input, button, a, select, textarea" }}
           resizeConfig={{ handles: ["se"] }}
           compactor={compactor}
-          constraints={[gridBounds, minMaxSize, threeSizes]}
+          constraints={[gridBounds, minMaxSize, noOverlap]}
           onDragStop={handleStop}
           onResizeStop={handleStop}
         >
           {widgets.map(({ id, component: Widget }) => (
-            <div key={id} style={{ overflow: "auto", background: "#f4f4f6", borderRadius: 12 }}>
-              <Widget />
+            // Two boxes: the grid adds the resize corner inside the outer one, which never
+            // scrolls, so the corner stays in place. The inner one scrolls a long content.
+            <div key={id} style={{ overflow: "hidden", background: "#f4f4f6", borderRadius: 12 }}>
+              <div style={{ height: "100%", overflow: "auto" }}>
+                <Widget />
+              </div>
             </div>
           ))}
         </GridLayout>

@@ -1,3 +1,4 @@
+import json
 from datetime import date
 
 import pytest
@@ -59,19 +60,43 @@ def test_layout_is_empty_before_any_save(monkeypatch, tmp_path):
 def test_layout_comes_back_after_a_save(monkeypatch, tmp_path):
     use_temporary_folder(monkeypatch, tmp_path)
     board = [
-        {"id": "tasks", "x": 5, "y": 3, "size": "small"},
-        {"id": "calendar", "x": 2, "y": 0, "size": "medium"},
+        {"id": "tasks", "x": 5, "y": 3, "w": 1, "h": 1},
+        # Any number of whole cells, no longer one of three sizes.
+        {"id": "calendar", "x": 0, "y": 0, "w": 4, "h": 3},
     ]
     assert client.put("/api/layout", json=board).status_code == 200
     assert client.get("/api/layout").json() == board
     assert (tmp_path / "layout.json").exists()
 
 
-def test_layout_refuses_an_unknown_size(monkeypatch, tmp_path):
+def test_layout_refuses_a_widget_of_no_width(monkeypatch, tmp_path):
     use_temporary_folder(monkeypatch, tmp_path)
-    board = [{"id": "tasks", "x": 0, "y": 0, "size": "huge"}]
+    board = [{"id": "tasks", "x": 0, "y": 0, "w": 0, "h": 2}]
     assert client.put("/api/layout", json=board).status_code == 422
     assert not (tmp_path / "layout.json").exists()
+
+
+def test_layout_refuses_half_a_cell(monkeypatch, tmp_path):
+    use_temporary_folder(monkeypatch, tmp_path)
+    board = [{"id": "tasks", "x": 0, "y": 0, "w": 1.5, "h": 2}]
+    assert client.put("/api/layout", json=board).status_code == 422
+    assert not (tmp_path / "layout.json").exists()
+
+
+def test_a_layout_saved_with_the_old_sizes_still_loads(monkeypatch, tmp_path):
+    use_temporary_folder(monkeypatch, tmp_path)
+    # A layout.json written before 20 December 2026, with "size" instead of w and h.
+    old = [
+        {"id": "tasks", "x": 0, "y": 0, "size": "large"},
+        {"id": "calendar", "x": 3, "y": 0, "size": "medium"},
+    ]
+    (tmp_path / "layout.json").write_text(json.dumps(old))
+    assert client.get("/api/layout").json() == [
+        {"id": "tasks", "x": 0, "y": 0, "w": 2, "h": 2},
+        {"id": "calendar", "x": 3, "y": 0, "w": 2, "h": 1},
+    ]
+    # Reading never rewrites the file: it keeps the old format until the next save.
+    assert json.loads((tmp_path / "layout.json").read_text()) == old
 
 
 def open_ids():

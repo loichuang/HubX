@@ -6,7 +6,6 @@ the two files must always change together.
 """
 
 from datetime import date, datetime
-from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -45,5 +44,6 @@ class LayoutEntry(BaseModel):
     # A cell of the board, counted from the top left corner.
     x: int = Field(ge=0)
     y: int = Field(ge=0)
-    # The only three sizes a widget can take.
-    size: Literal["small", "medium", "large"]
+    # Width and height in whole cells: a widget never stops halfway through a cell.
+    w: int = Field(ge=1)
+    h: int = Field(ge=1)
