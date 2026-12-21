@@ -11,6 +11,8 @@ dependencies = [
     "fastapi",
     "uvicorn[standard]",
     "pyobjc-framework-EventKit; sys_platform == 'darwin'",
+    "google-auth-oauthlib",
+    "google-api-python-client",
 ]
 
 [project.optional-dependencies]
