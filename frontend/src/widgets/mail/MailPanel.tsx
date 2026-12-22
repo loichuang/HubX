@@ -31,13 +31,22 @@ export default function MailPanel({ inbox, opened, filter: firstFilter, view: fi
   const [filter, setFilter] = useState(firstFilter);
   const [view, setView] = useState(firstView);
   const [selected, setSelected] = useState<MailRef>(opened);
-  // The mails opened in this panel. Under "Unread" they stay listed once read, so the list never
-  // shifts under the mouse while reading one mail after another. Forgotten on a filter change or on close.
-  const [kept, setKept] = useState<MailRef[]>([opened]);
+  // A copy of each mail opened in this panel. Under "Unread" they stay listed once read, so the list
+  // never shifts under the mouse while reading one mail after another. A copy, not just a name:
+  // the widget reloads the latest 20 mails of each mailbox every minute, and new mails may push
+  // an opened one out of them; the panel then shows its copy instead of losing the mail on screen.
+  // Forgotten on a filter change or on close.
+  const [kept, setKept] = useState<Mail[]>([opened]);
 
-  const shown = inbox.mails.filter((mail) => filter === "all" || mail.unread || kept.some((k) => same(k, mail)));
+  // The widget's version when it still has the mail, for its read state is the freshest; the copy otherwise.
+  const find = (ref: MailRef) => inbox.mails.find((mail) => same(mail, ref)) ?? kept.find((mail) => same(mail, ref));
+  const gone = kept.filter((copy) => !inbox.mails.some((mail) => same(mail, copy)));
+  const shown = [
+    ...inbox.mails.filter((mail) => filter === "all" || mail.unread || kept.some((k) => same(k, mail))),
+    ...gone,
+  ].sort((a, b) => Date.parse(b.received) - Date.parse(a.received)); // newest first, the copies at their place
   const ordered = view === "list" ? shown : [...shown].sort(byMailbox);
-  const current = inbox.mails.find((mail) => same(mail, selected));
+  const current = find(selected);
   const unreadCount = inbox.mails.filter((mail) => mail.unread).length;
 
   function open(mail: Mail) {
@@ -47,7 +56,13 @@ export default function MailPanel({ inbox, opened, filter: firstFilter, view: fi
 
   function changeFilter(next: Filter) {
     setFilter(next);
-    setKept([selected]); // the mail on screen stays in the list, the others follow the filter again
+    setKept(current ? [current] : []); // the mail on screen stays in the list, the others follow the filter again
+  }
+
+  // The widget updates its own list; a copy the list no longer has is updated here, or it would stay bold.
+  function updateUnread(mailbox: string, id: string, unread: boolean) {
+    setKept((previous) => previous.map((mail) => (same(mail, { mailbox, id }) ? { ...mail, unread } : mail)));
+    onUnreadChange(mailbox, id, unread);
   }
 
   // Escape closes, the arrows go to the previous or next mail of the list as shown.
@@ -118,7 +133,7 @@ export default function MailPanel({ inbox, opened, filter: firstFilter, view: fi
           </nav>
           <div style={{ flex: 1, minWidth: 0 }}>
             {current && (
-              <MailReader mail={current} address={inbox.addresses[current.mailbox]} onUnreadChange={onUnreadChange} />
+              <MailReader mail={current} address={inbox.addresses[current.mailbox]} onUnreadChange={updateUnread} />
             )}
           </div>
         </div>
