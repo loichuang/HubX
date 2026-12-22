@@ -20,15 +20,16 @@ from google_auth_oauthlib.flow import InstalledAppFlow
 
 from hubx.settings import settings
 
-# Read only: HubX can neither send, delete nor modify a mail.
-SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
+# Read, and change labels: enough to mark a mail as read. HubX can neither send a mail
+# nor delete one for good (gmail.modify has no permanent deletion).
+SCOPES = ["https://www.googleapis.com/auth/gmail.modify"]
 
 # A mailbox name becomes part of a file name, so only plain characters are accepted.
 VALID_NAME = re.compile(r"[a-z0-9_]{1,30}")
 
 
 class MailboxNotConnected(Exception):
-    """The mailbox has no usable token: it must be connected again by hand."""
+    """The mailbox has no usable token, or one with too few permissions: it must be connected again by hand."""
 
 
 def credentials_path() -> Path:
@@ -59,7 +60,12 @@ def load_credentials(mailbox: str) -> Credentials:
     if not path.exists():
         raise MailboxNotConnected(mailbox)
 
-    creds = Credentials.from_authorized_user_file(str(path), SCOPES)
+    # Read with the permissions the token was really granted, saved in its file.
+    creds = Credentials.from_authorized_user_file(str(path))
+    # A token granted before a permission was added (gmail.readonly, before gmail.modify)
+    # would read fine and then fail on the first mail marked as read: refused now instead.
+    if not creds.has_scopes(SCOPES):
+        raise MailboxNotConnected(mailbox)
     if creds.valid:
         return creds
 

@@ -6,7 +6,7 @@ import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 
-from hubx.api import calendar, layout, tasks
+from hubx.api import calendar, layout, mail, tasks
 from hubx.settings import settings
 
 app = FastAPI(title="HubX")
@@ -17,6 +17,7 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost
 app.include_router(tasks.router, prefix="/api")
 app.include_router(calendar.router, prefix="/api")
 app.include_router(layout.router, prefix="/api")
+app.include_router(mail.router, prefix="/api")
 
 if __name__ == "__main__":
     uvicorn.run(

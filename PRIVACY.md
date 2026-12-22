@@ -1,22 +1,27 @@
 # Privacy policy
 
-*Last updated: 21 December 2026*
+*Last updated: 22 December 2026*
 
 HubX is a personal dashboard that runs entirely on your own Mac. It has no server, no account
 and no analytics. This page explains what it reads and where that data goes.
 
 ## What HubX reads
 
-- **Gmail**, only if you connect a mailbox yourself, with the read-only scope
-  `https://www.googleapis.com/auth/gmail.readonly`. HubX reads the sender, subject and date of
-  your latest unread messages to show them in a widget. It does not download message bodies or
-  attachments, and it cannot send, delete or modify any mail.
+- **Gmail**, only if you connect a mailbox yourself, with the scope
+  `https://www.googleapis.com/auth/gmail.modify`:
+  - HubX lists the sender, subject, date and short preview of your latest messages.
+  - It downloads the full body of a message only when you open that message in HubX, to show
+    it. Attachments are listed by name, not downloaded.
+  - The only change it makes to your mailbox is marking a message as read when you open it,
+    which removes Gmail's `UNREAD` label.
+  - It cannot send mail, and it never deletes, archives or moves a message.
+  - Remote images in a message are blocked until you choose to show them, so opening a mail in
+    HubX does not tell the sender that you read it.
 - **Reminders and Calendar**, through Apple's EventKit, only if you grant macOS access.
 
 ## Where the data goes
 
-- Mail headers are fetched directly from Google to your Mac, shown in the window, and not
-  stored. Nothing is sent to the developer or to any third party.
+- Mails are fetched directly from Google to your Mac, shown in the window, and not stored. Nothing is sent to the developer or to any third party.
 - Google sign-in tokens are saved on your Mac only, in
   `~/Library/Application Support/HubX/`, readable by your user account alone. They never leave
   the machine and are never committed to this repository.
