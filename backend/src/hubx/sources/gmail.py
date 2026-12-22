@@ -27,7 +27,12 @@ from hubx.sources.gmail_auth import MailboxNotConnected, load_credentials
 # Per mailbox: the latest unread mails, and the latest mails whether read or not.
 # Together at most 40 details in one batch; Gmail advises at most 50 requests per batch.
 LATEST = 20
-QUERIES = ["is:unread in:inbox", "in:inbox"]
+# Unread mails of the last 30 days only. Mailboxes hold hundreds of mails never opened, some
+# years old: without a limit, every mail read lets an older one come up, back to 2022.
+# They stay unread in Gmail, HubX just leaves them out. The second list has no limit:
+# it is the 20 latest anyway.
+UNREAD_DAYS = 30
+QUERIES = [f"is:unread in:inbox newer_than:{UNREAD_DAYS}d", "in:inbox"]
 PARIS = ZoneInfo("Europe/Paris")
 
 

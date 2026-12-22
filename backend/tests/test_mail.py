@@ -160,6 +160,7 @@ class FakeGmail:
         self.address = address
         # None stands for a mail deleted between the lists and the details.
         self.details = details
+        self.queries: list[str] = []  # what read_mailbox searched for, in order
 
     def users(self):
         return self
@@ -172,6 +173,7 @@ class FakeGmail:
         return ("profile", None)
 
     def list(self, userId, q, maxResults):
+        self.queries.append(q)
         return ("list", q)
 
     def get(self, userId, id, **_):
@@ -231,6 +233,18 @@ def test_lists_are_merged_and_a_deleted_mail_is_skipped(monkeypatch):
     assert mails["a"].unread is True
     assert mails["c"].unread is False
     assert all(m.mailbox == "pro" for m in mails.values())
+
+
+def test_old_unread_mails_are_left_out(monkeypatch):
+    # Years of mails never opened must not come up one by one as the recent ones are read.
+    fake = FakeGmail("pro@x.fr", {})
+    monkeypatch.setattr(gmail, "load_credentials", lambda name: None)
+    monkeypatch.setattr(gmail, "build", lambda *args, **kwargs: fake)
+
+    gmail.read_mailbox("pro")
+    unread_query, all_query = fake.queries
+    assert "is:unread" in unread_query and "newer_than:30d" in unread_query
+    assert all_query == "in:inbox"
 
 
 @pytest.mark.parametrize("name", ["../secrets", "Pro", "my box", ""])
