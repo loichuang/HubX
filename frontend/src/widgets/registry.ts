@@ -4,6 +4,7 @@
 import type { ComponentType } from "react";
 
 import CalendarWidget from "./calendar/CalendarWidget";
+import MailWidget from "./mail/MailWidget";
 import TasksWidget from "./tasks/TasksWidget";
 
 // A size in whole cells of the board.
@@ -35,5 +36,13 @@ export const widgets: WidgetDefinition[] = [
     // Below two cells wide, a week of events has no room.
     minSize: { w: 2, h: 1 },
     defaultPlace: { x: 2, y: 0, w: 2, h: 2 },
+  },
+  {
+    id: "mail",
+    component: MailWidget,
+    // Below two cells wide, the two switches of the header no longer fit beside the title.
+    minSize: { w: 2, h: 1 },
+    // The bottom half is free on a first launch, and in the layout saved so far.
+    defaultPlace: { x: 0, y: 2, w: 3, h: 2 },
   },
 ];

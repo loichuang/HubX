@@ -1,7 +1,7 @@
 // The only file of the interface that talks to the server.
 // One function per route of the backend, each returning the types of the contract.
 
-import type { Event, LayoutEntry, Task } from "../types";
+import type { Event, LayoutEntry, MailDetail, MailInbox, Task } from "../types";
 
 async function get<T>(path: string): Promise<T> {
   const response = await fetch(`/api${path}`);
@@ -17,6 +17,36 @@ export function fetchTasks(): Promise<Task[]> {
 
 export function fetchEvents(days = 7): Promise<Event[]> {
   return get<Event[]>(`/calendar?days=${days}`);
+}
+
+// The latest mails of every connected mailbox, unread and read, with their addresses.
+export function fetchMail(): Promise<MailInbox> {
+  return get<MailInbox>("/mail");
+}
+
+// The address of one mail. Both parts are encoded: a Gmail id is plain, but nothing forces it to stay so.
+function mailPath(mailbox: string, id: string): string {
+  return `/mail/${encodeURIComponent(mailbox)}/${encodeURIComponent(id)}`;
+}
+
+// One mail in full. Reading it changes nothing in Gmail: see markMail.
+export function fetchMailDetail(mailbox: string, id: string): Promise<MailDetail> {
+  return get<MailDetail>(mailPath(mailbox, id));
+}
+
+// Marks one mail as read (unread = false) or unread again (true).
+// Returns the state Gmail saved, which is the one to show.
+export async function markMail(mailbox: string, id: string, unread: boolean): Promise<boolean> {
+  const response = await fetch(`/api${mailPath(mailbox, id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ unread }),
+  });
+  if (!response.ok) {
+    throw new Error(`PATCH /api${mailPath(mailbox, id)} failed: ${response.status}`);
+  }
+  const saved: { unread: boolean } = await response.json();
+  return saved.unread;
 }
 
 export function fetchLayout(): Promise<LayoutEntry[]> {
