@@ -1,0 +1,83 @@
+/* The glass of HubX, written once. Any element with class="glass" becomes a card of glass:
+   the widgets, the side bar, the mail panel. Every value comes from tokens.css.
+
+   It is made of four layers, from the back to the front:
+   1. a dark tint, half transparent, over what is behind, blurred and made more vivid;
+   2. lit edges and a shadow, drawn by box-shadow;
+   3. a border of light that slides along the edge (::before);
+   4. a soft reflection at the top (::after).
+   The text of the card stays above all of them. */
+
+.glass {
+  position: relative;
+  /* A layer of its own: the two pseudo-elements below, at z-index -1, are drawn above the card's
+     background but under its content, without having to touch the content. */
+  isolation: isolate;
+  border-radius: var(--radius);
+  color: var(--text);
+
+  /* 1. The tint, and the blur of what is behind. saturate brings back the colours the blur washes out. */
+  background: rgba(var(--glass-rgb), var(--glass-alpha));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.8); /* Safari, and so Tauri, still wants the prefix */
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.8);
+
+  /* 2. Light catches the top edge, less the bottom one, and the card floats above the picture. */
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, calc(var(--glass-shine) * 0.9)),
+    inset 0 -1px 0 rgba(255, 255, 255, calc(var(--glass-shine) * 0.25)),
+    var(--shadow);
+}
+
+/* 3. A 1 px border lit at the top left and the bottom right, dim in between.
+   The gradient fills the whole card; the mask keeps only the 1 px ring of padding around the content box. */
+.glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, var(--glass-shine)) 0%,
+    rgba(255, 255, 255, 0.05) 35%,
+    rgba(255, 255, 255, 0.05) 65%,
+    rgba(255, 255, 255, calc(var(--glass-shine) * 0.7)) 100%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none; /* light only: clicks go through to the card */
+}
+
+/* 4. A patch of light at the top left, as if the light came from above. */
+.glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(120% 60% at 20% 0%, rgba(255, 255, 255, calc(var(--glass-shine) * 0.28)), transparent 60%);
+  pointer-events: none;
+}
+
+/* A card that rises a little under the mouse. Kept apart from .glass: the panel and the side bar
+   are glass too, but should not move. Never put it on a grid item itself: the grid places its
+   items with transform, and this transform would replace it. */
+.glass-lift {
+  transition:
+    transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.3s;
+}
+.glass-lift:hover {
+  transform: translateY(-3px) scale(1.005);
+}
+
+/* Anyone who asked macOS to reduce motion gets no movement. */
+@media (prefers-reduced-motion: reduce) {
+  .glass-lift,
+  .glass-lift:hover {
+    transition: none;
+    transform: none;
+  }
+}

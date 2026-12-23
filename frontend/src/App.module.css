@@ -1,0 +1,43 @@
+/* The page: the picture at the back, the title, then the grid. */
+
+/* The whole window, edge to edge. index.html already removes the body's margin. */
+:global(body) {
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+  background: #000; /* seen only while the picture loads */
+}
+
+.page {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  color: var(--text);
+}
+
+/* The picture sits behind everything, fixed, and does not scroll. It overflows the window
+   on every side: a blur fades the edges of what it blurs, the overflow hides that fade. */
+.backdrop {
+  position: fixed;
+  inset: -40px;
+  z-index: -1;
+  background: #000 var(--backdrop-image) 30% center / cover; /* 30%: the densest light trails */
+  filter: blur(var(--backdrop-blur));
+}
+
+.header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 12px calc(var(--gap) + 6px) 0;
+}
+
+.title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+}
+
+.date {
+  color: var(--text-muted);
+}

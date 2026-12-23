@@ -1,0 +1,116 @@
+/* One mail of the list: a dot for unread, who and when, then what it is about. */
+
+.rowButton {
+  all: unset; /* a button without any look of the browser's */
+  box-sizing: border-box;
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 8px;
+  border-radius: var(--radius-small);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.rowButton:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+.rowButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* The mail open in the panel. */
+.selected,
+.selected:hover {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+/* The accent dot: the only mark of an unread mail besides the bold. */
+.dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 50%;
+}
+.unread .dot {
+  background: var(--accent);
+}
+.unread .sender,
+.unread .subject {
+  font-weight: 600;
+}
+
+.sender {
+  flex: 1;
+}
+
+/* The second line, subject then snippet, cut as a whole. */
+.preview {
+  display: block;
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+}
+
+.line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.mailbox {
+  text-transform: capitalize;
+}
+
+.time {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.snippet {
+  color: var(--text-muted);
+}
+
+/* "By mailbox": a title per mailbox, its address beside it. */
+.section {
+  margin-bottom: 12px;
+}
+.sectionTitle {
+  margin: 6px 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.address {
+  margin-left: 6px;
+  font-weight: 400;
+  text-transform: none;
+  color: var(--text-muted);
+}
+/* "Show 15 more" under a mailbox: a quiet link in the accent, aligned with the mails. */
+.more {
+  margin: 2px 0 0 26px;
+  padding: 2px 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.more:hover {
+  text-decoration: underline;
+}
+.more:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.empty {
+  margin: 4px 8px;
+  color: var(--text-muted);
+}

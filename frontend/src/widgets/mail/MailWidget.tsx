@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 
 import { fetchMail } from "../../api/client";
 import type { Mail, MailInbox } from "../../types";
-import { MailList, Switch, type Filter, type View } from "./MailList";
+import common from "../common.module.css";
+import { Switch } from "../Switch";
+import { MailList, type Filter, type View } from "./MailList";
 import MailPanel from "./MailPanel";
 
 // A new mail shows up within a minute: close enough to real time for mail, about a second of work.
@@ -86,23 +88,28 @@ export default function MailWidget() {
   const unreadCount = (inbox?.mails ?? []).filter((mail) => mail.unread).length;
 
   return (
-    // The whole height of the cell: the header stays, only the mails scroll.
-    <section style={{ height: "100%", display: "flex", flexDirection: "column", padding: "0 12px" }}>
-      <header style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "8px 0" }}>
-        <h2 style={{ margin: 0, flex: 1 }}>
-          Mail {unreadCount > 0 && <small>({unreadCount})</small>}
-          {/* The last mails received stay on screen, but they may be out of date. */}
-          {error && inbox && <small style={{ fontWeight: 400, color: "#888", marginLeft: 8 }}>offline</small>}
-        </h2>
+    // The whole height of the card: the head stays, only the mails scroll.
+    <section className={common.widget}>
+      <header className={common.head}>
+        <div>
+          <div className={common.label}>
+            Mail
+            {/* The last mails received stay on screen, but they may be out of date. */}
+            {error && inbox && <span style={{ marginLeft: 6, textTransform: "none" }}>· offline</span>}
+          </div>
+          <div className={`${common.big} ${common.accent}`}>{unreadCount}</div>
+        </div>
+        <span className={common.sub}>unread</span>
+        <span className={common.spacer} />
         <Switch<Filter> value={filter} onChange={setFilter}
           options={[{ value: "unread", label: "Unread" }, { value: "all", label: "All" }]} />
         <Switch<View> value={view} onChange={setView}
           options={[{ value: "list", label: "List" }, { value: "mailbox", label: "By mailbox" }]} />
       </header>
 
-      <div style={{ flex: 1, overflowY: "auto", minHeight: 0 }}>
-        {error && !inbox && <p>{error}</p>}
-        {!inbox && !error && <p>Loading…</p>}
+      <div className={common.scroll}>
+        {error && !inbox && <p className={common.error}>{error}</p>}
+        {!inbox && !error && <p className={common.muted}>Loading…</p>}
         {inbox && (
           <MailList inbox={inbox} mails={shown} view={view}
             emptyText={filter === "unread" ? "No unread mail" : "No mail"} onOpen={setOpened} />

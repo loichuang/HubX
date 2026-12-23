@@ -1,0 +1,25 @@
+/* A switch between a few choices: a pill of glass, the selected half lit. */
+.switch {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.switch button {
+  border: none;
+  border-radius: 999px;
+  padding: 3px 10px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.switch button.on {
+  background: rgba(255, 255, 255, 0.18);
+  color: var(--text);
+}

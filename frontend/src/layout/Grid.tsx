@@ -8,11 +8,12 @@ import "react-resizable/css/styles.css";
 import { fetchLayout, saveLayout } from "../api/client";
 import type { LayoutEntry } from "../types";
 import { widgets } from "../widgets/registry";
+import styles from "./Grid.module.css";
 
 // A fixed board: the cells stretch with the window, the count never changes.
 const COLS = 6;
 const ROWS = 4;
-const GAP = 12; // pixels between two cells
+const GAP = 12; // pixels between two cells; the same as --gap in tokens.css
 
 // No compaction (gaps stay), no overlap, and a drop on an occupied place is refused.
 const compactor = getCompactor(null, false, true);
@@ -103,7 +104,7 @@ export default function Grid() {
   }
 
   return (
-    <div ref={boxRef} style={{ flex: 1, minHeight: 0 }}>
+    <div ref={boxRef} className={styles.area}>
       {box.width > 0 && layout && (
         <GridLayout
           width={box.width}
@@ -120,10 +121,12 @@ export default function Grid() {
           onResizeStop={handleStop}
         >
           {widgets.map(({ id, component: Widget }) => (
-            // Two boxes: the grid adds the resize corner inside the outer one, which never
-            // scrolls, so the corner stays in place. The inner one scrolls a long content.
-            <div key={id} style={{ overflow: "hidden", background: "#f4f4f6", borderRadius: 12 }}>
-              <div style={{ height: "100%", overflow: "auto" }}>
+            // Two boxes: the grid moves the outer one and adds the resize corner inside it, which
+            // never scrolls, so the corner stays in place. The inner one is the card of glass: it
+            // scrolls a long content, and rises under the mouse, which the outer one could not do,
+            // since the grid already uses its transform to place it.
+            <div key={id} className={styles.item}>
+              <div className={`glass glass-lift ${styles.card}`}>
                 <Widget />
               </div>
             </div>

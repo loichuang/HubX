@@ -1,0 +1,39 @@
+/* The grid and its cells. The look of a cell is the glass of glass.css: only what is proper
+   to the grid is here. */
+
+.area {
+  flex: 1;
+  min-height: 0;
+}
+
+/* The cell the grid moves: no look of its own. It must not hide what overflows it,
+   or the card's shadow and its rise under the mouse would be cut. */
+.item {
+  overflow: visible;
+}
+
+/* The card inside, which carries the glass. It fills the cell and scrolls a long content. */
+.card {
+  box-sizing: border-box;
+  height: 100%;
+  overflow: auto;
+  padding: 4px 16px;
+}
+
+/* The resize corner of the grid library is a dark arrow, invisible on dark glass: made light,
+   and shown only under the mouse. */
+.item :global(.react-resizable-handle) {
+  opacity: 0;
+  filter: invert(1);
+  transition: opacity 0.2s;
+}
+.item:hover :global(.react-resizable-handle) {
+  opacity: 0.6;
+}
+
+/* Where a dragged widget will land: a hint of the accent instead of the library's red block. */
+.area :global(.react-grid-item.react-grid-placeholder) {
+  background: var(--accent);
+  opacity: 0.18;
+  border-radius: var(--radius);
+}

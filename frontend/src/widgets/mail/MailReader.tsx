@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 
 import { fetchMailDetail, markMail } from "../../api/client";
 import type { Mail, MailDetail } from "../../types";
+import common from "../common.module.css";
+import styles from "./MailReader.module.css";
 
 // The right-hand column of the mail panel: one mail, opened in full.
 // It shows at once what the list already knows, loads the rest, then marks the mail as read.
@@ -83,62 +85,61 @@ export default function MailReader({ mail, address, onUnreadChange }: {
 
   const hasRemote = detail?.body_type === "html" && REMOTE.test(detail.body);
   const received = new Date(mail.received).toLocaleString(undefined, { dateStyle: "full", timeStyle: "short" });
-  const grey = { color: "#888" };
 
   return (
-    // The whole height of the column: the header stays, only the body scrolls.
-    <article style={{ height: "100%", display: "flex", flexDirection: "column", minWidth: 0 }}>
-      <header style={{ padding: "12px 16px", borderBottom: "1px solid #e4e4e8" }}>
-        <h2 style={{ margin: "0 0 6px" }}>{mail.subject || "(no subject)"}</h2>
+    // The whole height of the column: the head stays, only the body scrolls.
+    <article className={styles.reader}>
+      <header className={styles.header}>
+        <h2 className={styles.subject}>{mail.subject || "(no subject)"}</h2>
 
-        <div style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap" }}>
+        <div className={styles.from}>
           <strong>{mail.sender}</strong>
-          {detail && detail.sender_address !== mail.sender && <span style={grey}>&lt;{detail.sender_address}&gt;</span>}
-          <span style={{ flex: 1 }} />
-          <small style={grey}>{received}</small>
+          {detail && detail.sender_address !== mail.sender && (
+            <span className={common.muted}>&lt;{detail.sender_address}&gt;</span>
+          )}
+          <span className={common.spacer} />
+          <span className={styles.date}>{received}</span>
         </div>
-        {detail?.to && <small style={grey}>To: {detail.to}</small>}
+        {detail?.to && <div className={styles.to}>To: {detail.to}</div>}
 
-        <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 8 }}>
-          <small style={{ background: "#eee", borderRadius: 6, padding: "1px 6px", textTransform: "capitalize" }}>
-            {mail.mailbox}
-          </small>
-          <button onClick={toggleUnread}>{mail.unread ? "Mark as read" : "Mark as unread"}</button>
+        <div className={styles.actions}>
+          <span className={`${common.chip} ${styles.mailbox}`}>{mail.mailbox}</span>
+          <button onClick={toggleUnread} className={common.button}>
+            {mail.unread ? "Mark as read" : "Mark as unread"}
+          </button>
           {address && (
             <a href={`https://mail.google.com/mail/?authuser=${encodeURIComponent(address)}#all/${mail.id}`}
-              target="_blank" rel="noreferrer">
+              target="_blank" rel="noreferrer" className={styles.link}>
               Open in Gmail
             </a>
           )}
-          {notice && <small style={{ color: "#b00" }}>{notice}</small>}
+          {notice && <span className={styles.notice}>{notice}</span>}
         </div>
 
         {detail && detail.attachments.length > 0 && (
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
+          <div className={styles.attachments}>
             {detail.attachments.map((file, index) => (
-              <small key={index} style={{ border: "1px solid #ddd", borderRadius: 6, padding: "2px 8px" }}>
-                📎 {file.filename} · {formatSize(file.size)}
-              </small>
+              <span key={index} className={common.chip}>📎 {file.filename} · {formatSize(file.size)}</span>
             ))}
           </div>
         )}
       </header>
 
       {hasRemote && !showImages && (
-        <div style={{ display: "flex", gap: 8, alignItems: "center", padding: "6px 16px", background: "#fff8e1" }}>
-          <small style={{ flex: 1 }}>Remote images are blocked: the sender cannot tell you opened this mail.</small>
-          <button onClick={() => setShowImages(true)}>Show images</button>
+        <div className={styles.banner}>
+          <span>Remote images are blocked: the sender cannot tell you opened this mail.</span>
+          <button onClick={() => setShowImages(true)} className={common.button}>Show images</button>
         </div>
       )}
 
-      <div style={{ flex: 1, minHeight: 0, display: "flex" }}>
+      <div className={styles.body}>
         {error ? (
-          <p style={{ padding: "0 16px" }}>
-            {error} <button onClick={() => setAttempt((n) => n + 1)}>Retry</button>
+          <p className={common.error}>
+            {error} <button onClick={() => setAttempt((n) => n + 1)} className={common.button}>Retry</button>
           </p>
         ) : !detail ? (
           // The preview from the list while the body arrives: the panel is never empty.
-          <p style={{ ...grey, padding: "0 16px" }}>{mail.snippet || "Loading…"}</p>
+          <p className={styles.placeholder}>{mail.snippet || "Loading…"}</p>
         ) : detail.body_type === "html" ? (
           // No permission but popups: no script, an unknown origin, no form sent.
           // Links leave the sandbox, so the page they open behaves as in any tab.
@@ -147,13 +148,11 @@ export default function MailReader({ mail, address, onUnreadChange }: {
             sandbox="allow-popups allow-popups-to-escape-sandbox"
             referrerPolicy="no-referrer"
             srcDoc={frameDocument(detail.body, showImages)}
-            style={{ flex: 1, border: "none", background: "#fff" }}
+            className={styles.sheet}
           />
         ) : (
           // React writes it as text: a "<" in the mail stays a "<", never a tag.
-          <pre style={{ flex: 1, margin: 0, padding: 16, overflow: "auto", whiteSpace: "pre-wrap", fontFamily: "inherit" }}>
-            {detail.body}
-          </pre>
+          <pre className={styles.text}>{detail.body}</pre>
         )}
       </div>
     </article>

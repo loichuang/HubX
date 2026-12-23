@@ -2,7 +2,10 @@ import { useEffect, useState, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
 
 import type { Mail, MailInbox } from "../../types";
-import { MailList, Switch, type Filter, type View } from "./MailList";
+import common from "../common.module.css";
+import { Switch } from "../Switch";
+import { MailList, type Filter, type View } from "./MailList";
+import styles from "./MailPanel.module.css";
 import MailReader from "./MailReader";
 
 // The reading panel, over the whole board: the mails on the left, the one opened on the right,
@@ -88,50 +91,30 @@ export default function MailPanel({ inbox, opened, filter: firstFilter, view: fi
   // transformed box "position: fixed" covers that box only, not the window.
   return createPortal(
     <div
+      className={styles.overlay}
       onMouseDown={stop}
       onTouchStart={stop}
       onClick={(event) => event.target === event.currentTarget && onClose()} // a click on the dark edge
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 1000,
-        background: "rgba(0, 0, 0, 0.35)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-      }}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Mail"
-        style={{
-          width: "92vw",
-          height: "88vh",
-          background: "#fff",
-          borderRadius: 12,
-          boxShadow: "0 12px 40px rgba(0, 0, 0, 0.25)",
-          display: "flex",
-          flexDirection: "column",
-          overflow: "hidden",
-        }}
-      >
-        <header style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", borderBottom: "1px solid #e4e4e8" }}>
-          <h2 style={{ margin: 0, flex: 1 }}>Mail {unreadCount > 0 && <small>({unreadCount})</small>}</h2>
+      <div role="dialog" aria-modal="true" aria-label="Mail" className={`glass ${styles.panel}`}>
+        <header className={styles.header}>
+          <h2 className={styles.title}>
+            Mail{unreadCount > 0 && <span className={styles.count}>{unreadCount}</span>}
+          </h2>
+          <span className={common.spacer} />
           <Switch<Filter> value={filter} onChange={changeFilter}
             options={[{ value: "unread", label: "Unread" }, { value: "all", label: "All" }]} />
           <Switch<View> value={view} onChange={setView}
             options={[{ value: "list", label: "List" }, { value: "mailbox", label: "By mailbox" }]} />
-          <button onClick={onClose} aria-label="Close" style={{ marginLeft: 8 }}>✕</button>
+          <button onClick={onClose} aria-label="Close" className={`${common.button} ${styles.close}`}>✕</button>
         </header>
 
-        <div style={{ flex: 1, minHeight: 0, display: "flex" }}>
-          {/* Fixed width on the left, the rest for the mail. Each column scrolls on its own. */}
-          <nav style={{ width: 340, flexShrink: 0, overflowY: "auto", padding: "0 12px", borderRight: "1px solid #e4e4e8" }}>
+        <div className={styles.columns}>
+          <nav className={styles.list}>
             <MailList inbox={inbox} mails={shown} view={view}
               emptyText={filter === "unread" ? "No unread mail" : "No mail"} selected={current} onOpen={open} />
           </nav>
-          <div style={{ flex: 1, minWidth: 0 }}>
+          <div className={styles.reader}>
             {current && (
               <MailReader mail={current} address={inbox.addresses[current.mailbox]} onUnreadChange={updateUnread} />
             )}

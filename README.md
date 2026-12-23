@@ -111,3 +111,6 @@ The tests run on invented data and write only in a temporary folder.
 ## License
 
 MIT
+
+The background picture is a photo by [Ethan Hansen](https://unsplash.com/photos/a-long-exposure-photo-of-a-street-at-night-2-zOLUPhH8Q)
+on Unsplash, under the [Unsplash License](https://unsplash.com/license), darkened so that only its red light trails remain.

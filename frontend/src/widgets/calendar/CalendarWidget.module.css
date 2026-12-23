@@ -1,0 +1,268 @@
+/* The week, one block per day, one tile per event. */
+
+.day {
+  margin: 12px 0 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.day:first-child {
+  margin-top: 2px;
+}
+
+.event {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 4px;
+  padding: 6px 8px;
+  border-radius: var(--radius-small);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+/* A thin bar of accent on the left; grey for an all-day event, which takes no time slot. */
+.bar {
+  flex-shrink: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.allDay .bar {
+  background: var(--text-muted);
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+}
+
+.time {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* ---------- Week: a timetable, the hours down, Monday to Sunday across ---------- */
+
+.week {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+}
+
+/* The same columns for the heads, the all-day row and the hours: a gutter for the times, then 7 days. */
+.weekRow {
+  display: grid;
+  grid-template-columns: 40px repeat(7, minmax(0, 1fr)); /* minmax 0: a long title never widens a day */
+  gap: 0 4px;
+}
+
+.weekHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 4px;
+  padding-bottom: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.weekNumber {
+  font-size: 14px;
+  color: var(--text);
+}
+.weekHead.today .weekNumber {
+  color: var(--accent);
+}
+
+/* The events of a whole day, above the hours: they take no time slot. */
+.allDayLabel {
+  align-self: center;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+.allDayCell {
+  min-width: 0;
+  padding-bottom: 4px;
+}
+.allDayEvent {
+  margin-bottom: 2px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The hours scroll, the heads stay. */
+.weekScroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+}
+
+/* At least 28 px per hour, more if the card is tall: --hours is the number of hours shown. */
+.weekBody {
+  position: relative;
+  min-height: calc(var(--hours) * 28px);
+  height: 100%;
+}
+
+.hourLabel {
+  position: absolute;
+  left: 0;
+  width: 34px;
+  transform: translateY(-50%);
+  font-size: 10px;
+  text-align: right;
+  color: var(--text-muted);
+}
+.hourLabel:first-child {
+  transform: none; /* the first one would be cut by the top edge */
+}
+
+/* One day: a line at every hour, drawn by a gradient that repeats --hours times down the column. */
+.dayColumn {
+  position: relative;
+  height: 100%;
+  border-radius: 6px;
+  background-image: linear-gradient(var(--line) 1px, transparent 1px);
+  background-size: 100% calc(100% / var(--hours));
+}
+.dayColumn.today {
+  background-color: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+/* An event: placed by its start, as tall as it lasts, side by side with those at the same time. */
+.slot {
+  position: absolute;
+  box-sizing: border-box;
+  min-height: 16px;
+  padding: 2px 5px;
+  overflow: hidden;
+  border-left: 3px solid var(--accent);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--accent) 22%, rgba(var(--glass-rgb), 0.6));
+  font-size: 11px;
+  line-height: 1.25;
+}
+.slotTime {
+  font-weight: 600;
+  color: var(--accent);
+}
+.slotTitle {
+  overflow-wrap: anywhere;
+}
+
+/* Now: a line of the accent across today, with a dot at its start. */
+.now {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.now::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* ---------- Month: six weeks of seven days ---------- */
+
+.month {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.monthTitle {
+  margin-bottom: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.monthNames,
+.monthGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+.monthNames {
+  margin-bottom: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* The six rows share the height left: the grid always fills the card. */
+.monthGrid {
+  flex: 1;
+  min-height: 0;
+  grid-template-rows: repeat(6, minmax(0, 1fr));
+}
+
+.monthDay {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px 4px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+/* The days before the 1st and after the last: there, but faded. */
+.otherMonth {
+  opacity: 0.4;
+}
+
+.monthNumber {
+  align-self: flex-start;
+  min-width: 20px;
+  padding: 0 4px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+/* Today: its number in a disc of the accent. */
+.monthDay.today .monthNumber {
+  background: var(--accent);
+  color: #fff;
+}
+
+.monthEvent {
+  padding: 0 4px;
+  border-left: 2px solid var(--accent);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.monthEvent.allDay {
+  border-left-color: var(--text-muted);
+}
+
+.monthMore {
+  padding-left: 4px;
+  font-size: 11px;
+  color: var(--text-muted);
+}

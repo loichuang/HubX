@@ -1,0 +1,114 @@
+/* What every widget shares: the head (a small label, a big number, a detail), lists, buttons,
+   chips and messages. A widget imports it next to its own module, for what is proper to it. */
+
+/* The whole card, the head fixed at the top, the rest scrolling below it. */
+.widget {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The order of reading of the reference: tiny label above, big number, detail beside it. */
+.head {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 10px 0 8px;
+}
+
+.label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.big {
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: -1px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums; /* digits of one width: a count that changes does not shift */
+}
+
+.accent {
+  color: var(--accent);
+}
+
+.sub {
+  min-width: 0;
+  padding-bottom: 3px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.error {
+  margin: 6px 0;
+  color: var(--danger);
+}
+
+/* Cut with "…" instead of widening the card. min-width 0 lets a flex child shrink below its text. */
+.oneLine {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A quiet button of glass, for the actions inside a card. */
+.button {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 10px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.button:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+/* A small rounded label: a mailbox, a file. */
+.chip {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 1px 7px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* Whatever can be reached with the keyboard shows where it is, in the accent. */
+.button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

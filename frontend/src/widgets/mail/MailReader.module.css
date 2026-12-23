@@ -1,0 +1,113 @@
+/* One open mail: its head on the glass, its body on a white sheet. */
+
+.reader {
+  height: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  padding: 14px 18px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.subject {
+  margin: 0 0 6px;
+  font-size: 18px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.date,
+.to {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.mailbox {
+  text-transform: capitalize;
+}
+
+.link {
+  font-size: 12px;
+  color: var(--accent);
+  text-decoration: none;
+}
+.link:hover {
+  text-decoration: underline;
+}
+
+.notice {
+  font-size: 12px;
+  color: var(--danger);
+}
+
+.attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+/* Remote images blocked: a warm band, noticeable without being an error. */
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 18px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(255, 214, 10, 0.12);
+  font-size: 12px;
+}
+.banner span {
+  flex: 1;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  padding: 12px;
+}
+
+/* Mails are written for a white page: they get one, with rounded corners, as in Apple Mail's dark mode.
+   Forcing them dark would break their colours and their logos. */
+.sheet {
+  flex: 1;
+  border: none;
+  border-radius: var(--radius-small);
+  background: #fff;
+}
+
+/* A text mail needs no white page: it is shown on the glass, as it was written. */
+.text {
+  flex: 1;
+  margin: 0;
+  padding: 16px;
+  overflow: auto;
+  border-radius: var(--radius-small);
+  background: rgba(255, 255, 255, 0.04);
+  font-family: inherit;
+  white-space: pre-wrap;
+}
+
+.placeholder {
+  margin: 4px 6px;
+  color: var(--text-muted);
+}
