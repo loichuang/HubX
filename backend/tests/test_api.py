@@ -47,6 +47,18 @@ def test_calendar_stays_in_the_window():
     assert all(date.fromisoformat(e["start"][:10]) >= date.today() for e in events)
 
 
+def test_calendar_can_start_in_the_past():
+    # The month view asks from the Monday before the 1st: the events of today are inside that window.
+    week_ago = date.fromordinal(date.today().toordinal() - 7)
+    events = client.get("/api/calendar", params={"start": week_ago.isoformat(), "days": 8}).json()
+    assert [e["id"] for e in events] == ["e1"]
+
+
+@pytest.mark.parametrize("days", [-1, 63])
+def test_calendar_refuses_a_window_out_of_bounds(days):
+    assert client.get("/api/calendar", params={"days": days}).status_code == 422
+
+
 def use_temporary_folder(monkeypatch, tmp_path):
     # The real layout.json must never be touched by a test.
     monkeypatch.setattr(layout, "settings", Settings(data_dir=tmp_path))

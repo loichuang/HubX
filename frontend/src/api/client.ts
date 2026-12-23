@@ -15,8 +15,9 @@ export function fetchTasks(): Promise<Task[]> {
   return get<Task[]>("/tasks");
 }
 
-export function fetchEvents(days = 7): Promise<Event[]> {
-  return get<Event[]>(`/calendar?days=${days}`);
+// The events from `start` ("YYYY-MM-DD", today if not given) and the following `days` days.
+export function fetchEvents(days = 7, start?: string): Promise<Event[]> {
+  return get<Event[]>(`/calendar?days=${days}${start ? `&start=${start}` : ""}`);
 }
 
 // The latest mails of every connected mailbox, unread and read, with their addresses.
