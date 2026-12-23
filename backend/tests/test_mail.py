@@ -156,11 +156,14 @@ def test_connected_mailboxes_come_from_the_token_files(tmp_path):
 class FakeGmail:
     """Imitates read_mailbox's two round trips: a batch of the profile and two lists, then a batch of get."""
 
-    def __init__(self, address: str, details: dict[str, dict | None]):
+    def __init__(self, address: str, details: dict[str, dict | None], refusals: dict[str, int] | None = None):
         self.address = address
         # None stands for a mail deleted between the lists and the details.
         self.details = details
+        # How many times Gmail refuses each mail with a 429 before giving it.
+        self.refusals = dict(refusals or {})
         self.queries: list[str] = []  # what read_mailbox searched for, in order
+        self.get_batches: list[list[str]] = []  # the mails asked in each batch of details
 
     def users(self):
         return self
@@ -200,12 +203,19 @@ class FakeGmail:
                 self.requests.append((request_id or str(len(self.requests)), request))
 
             def execute(self):
+                asked = [argument for _, (kind, argument) in self.requests if kind == "get"]
+                if asked:
+                    fake.get_batches.append(asked)
                 # Like Google: one answer per request, with its request_id, and either its result or its error.
                 for request_id, (kind, argument) in self.requests:
                     if kind == "profile":
                         callback(request_id, {"emailAddress": fake.address}, None)
                     elif kind == "list":
                         callback(request_id, fake._answer_list(argument), None)
+                    elif fake.refusals.get(argument, 0) > 0:
+                        fake.refusals[argument] -= 1
+                        error = HttpError(httplib2.Response({"status": 429}), b"Too many concurrent requests for user")
+                        callback(request_id, None, error)
                     elif fake.details[argument] is None:
                         error = HttpError(httplib2.Response({"status": 404}), b"Not Found")
                         callback(request_id, None, error)
@@ -245,6 +255,42 @@ def test_old_unread_mails_are_left_out(monkeypatch):
     unread_query, all_query = fake.queries
     assert "is:unread" in unread_query and "newer_than:30d" in unread_query
     assert all_query == "in:inbox"
+
+
+def test_mails_refused_for_now_are_asked_again_until_the_list_is_whole(monkeypatch):
+    # Gmail refuses part of a batch when the mailboxes are read at once: the list must not
+    # come back short, or mails vanish from the widget and come back a minute later.
+    when = datetime(2026, 12, 22, 9, 0, tzinfo=UTC)
+    fake = FakeGmail("perso@x.fr", {
+        "a": google_detail("a", "a@x.fr", when),
+        "b": google_detail("b", "b@x.fr", when),
+        "c": google_detail("c", "c@x.fr", when),
+    }, refusals={"b": 1, "c": 2})
+    pauses: list[float] = []
+    monkeypatch.setattr(gmail, "load_credentials", lambda name: None)
+    monkeypatch.setattr(gmail, "build", lambda *args, **kwargs: fake)
+    monkeypatch.setattr(gmail, "sleep", pauses.append)  # no real waiting in a test
+
+    _, found = gmail.read_mailbox("perso")
+    assert sorted(m.id for m in found) == ["a", "b", "c"]
+    # Each new try asks only for the mails still refused, after a longer pause.
+    assert [sorted(batch) for batch in fake.get_batches] == [["a", "b", "c"], ["b", "c"], ["c"]]
+    assert [p for p in pauses if p > 0] == gmail.RETRY_PAUSES[:2]
+
+
+def test_a_mailbox_still_refused_after_every_try_shows_an_error(monkeypatch):
+    when = datetime(2026, 12, 22, 9, 0, tzinfo=UTC)
+    fake = FakeGmail("perso@x.fr", {"a": google_detail("a", "a@x.fr", when)}, refusals={"a": 99})
+    monkeypatch.setattr(gmail, "connected_mailboxes", lambda: ["perso"])
+    monkeypatch.setattr(gmail, "load_credentials", lambda name: None)
+    monkeypatch.setattr(gmail, "build", lambda *args, **kwargs: fake)
+    monkeypatch.setattr(gmail, "sleep", lambda seconds: None)
+
+    inbox = gmail.read_inbox()
+    # An error the widget shows, never a list quietly missing mails.
+    assert inbox.mails == []
+    assert inbox.errors == [MailboxError(mailbox="perso", message="Gmail answered 429")]
+    assert len(fake.get_batches) == 1 + len(gmail.RETRY_PAUSES)
 
 
 @pytest.mark.parametrize("name", ["../secrets", "Pro", "my box", ""])

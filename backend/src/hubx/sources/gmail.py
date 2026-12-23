@@ -15,6 +15,7 @@ from datetime import datetime
 from email.message import Message
 from email.utils import parseaddr
 from html import unescape
+from time import sleep
 from zoneinfo import ZoneInfo
 
 from googleapiclient.discovery import build
@@ -34,6 +35,11 @@ LATEST = 20
 UNREAD_DAYS = 30
 QUERIES = [f"is:unread in:inbox newer_than:{UNREAD_DAYS}d", "in:inbox"]
 PARIS = ZoneInfo("Europe/Paris")
+# Gmail runs the requests of a batch at the same time, and refuses some of them (429, "too many
+# concurrent requests for user") when the three mailboxes are read at once. A refused mail is
+# asked again after a pause that doubles. Measured on 22 December: up to 14 mails of 39 refused,
+# all of them given on the next try.
+RETRY_PAUSES = [0.5, 1.0, 2.0]
 
 
 def connected_mailboxes() -> list[str]:
@@ -95,20 +101,37 @@ def read_mailbox(mailbox: str) -> tuple[str, list[Mail]]:
 
     # Round trip 2: one batch carrying a request per mail. Google answers them all at once,
     # and calls on_answer once per mail, with either its details or the error it got.
+    # The mails Gmail refused for now are asked again, so the list sent back is always whole:
+    # a partial one would make mails vanish from the widget and come back a minute later.
     mails: list[Mail] = []
+    waiting = ids
+    for pause in [0.0, *RETRY_PAUSES]:
+        sleep(pause)
+        refused: list[str] = []
+        last_refusal: list[HttpError] = []
 
-    def on_answer(request_id: str, detail: dict, error: HttpError | None) -> None:
-        # A mail deleted in between is skipped; the others are kept.
-        if error is None:
-            mails.append(_to_mail(mailbox, detail))
+        def on_answer(request_id: str, detail: dict, error: HttpError | None) -> None:
+            if error is None:
+                mails.append(_to_mail(mailbox, detail))
+            elif error.status_code == 429 or error.status_code >= 500:
+                # A refusal for now, not an answer about the mail: asked again.
+                refused.append(request_id)
+                last_refusal[:] = [error]
+            # Any other error, mostly 404 for a mail deleted in between: skipped, the others are kept.
 
-    batch = gmail.new_batch_http_request(callback=on_answer)
-    for message_id in ids:
-        batch.add(gmail.users().messages().get(
-            userId="me", id=message_id, format="metadata", metadataHeaders=["From", "Subject"],
-        ))
-    batch.execute()
-    return address, mails
+        batch = gmail.new_batch_http_request(callback=on_answer)
+        for message_id in waiting:
+            # The mail's id as request_id: the refused ones are known by it.
+            batch.add(gmail.users().messages().get(
+                userId="me", id=message_id, format="metadata", metadataHeaders=["From", "Subject"],
+            ), request_id=message_id)
+        batch.execute()
+        if not refused:
+            return address, mails
+        waiting = refused
+
+    # Still refused after every try: the mailbox shows an error rather than a list missing mails.
+    raise last_refusal[0]
 
 
 def _read_or_explain(mailbox: str) -> tuple[str, list[Mail]] | MailboxError:
