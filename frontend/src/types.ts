@@ -23,6 +23,9 @@ export interface Event {
   location: string | null;
 }
 
+// Where the Mail widget puts a mail: listed first, under "To check", or folded at the end.
+export type Zone = "show" | "check" | "fold";
+
 export interface Mail {
   id: string;
   mailbox: string; // short name given at connection: etudiant, pro, perso
@@ -31,6 +34,7 @@ export interface Mail {
   received: string; // date and time Gmail received it, with its time zone
   unread: boolean; // not yet opened: shown by default, the read ones on demand
   snippet: string; // first words of the text, as in Gmail's own list; empty if there is no text
+  zone: Zone | null; // given by the sorting model; null without it: shown like the others
 }
 
 // A file joined to a mail, listed by name only: its content is never downloaded.

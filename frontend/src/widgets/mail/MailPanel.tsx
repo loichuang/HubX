@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import type { Mail, MailInbox } from "../../types";
 import common from "../common.module.css";
 import { Switch } from "../Switch";
-import { MailList, type Filter, type View } from "./MailList";
+import { byZone, MailList, type Filter, type View } from "./MailList";
 import styles from "./MailPanel.module.css";
 import MailReader from "./MailReader";
 
@@ -48,7 +48,9 @@ export default function MailPanel({ inbox, opened, filter: firstFilter, view: fi
     ...inbox.mails.filter((mail) => filter === "all" || mail.unread || kept.some((k) => same(k, mail))),
     ...gone,
   ].sort((a, b) => Date.parse(b.received) - Date.parse(a.received)); // newest first, the copies at their place
-  const ordered = view === "list" ? shown : [...shown].sort(byMailbox);
+  // The order on screen, for the arrow keys: the zones one after the other, inside each mailbox if separated.
+  const zoned = [...shown].sort(byZone);
+  const ordered = view === "list" ? zoned : zoned.sort(byMailbox);
   const current = find(selected);
   const unreadCount = inbox.mails.filter((mail) => mail.unread).length;
 

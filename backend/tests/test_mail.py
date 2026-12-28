@@ -12,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 from googleapiclient.errors import HttpError
 
+from hubx import sorting
 from hubx.api import mail
 from hubx.main import app
 from hubx.models import Attachment, Mail, MailboxError, MailDetail, MailInbox
@@ -35,6 +36,11 @@ def invented_mail(mailbox: str, minutes_ago: int, unread: bool = True) -> Mail:
 def no_real_mailbox(monkeypatch, tmp_path):
     # An empty data folder: no test can find, let alone use, the real tokens.
     monkeypatch.setattr(gmail, "settings", Settings(data_dir=tmp_path))
+    # No sorting model either, and nothing remembered from the previous test.
+    monkeypatch.setattr(sorting, "settings", Settings(data_dir=tmp_path))
+    monkeypatch.setattr(gmail, "_zones", {})
+    monkeypatch.setattr(gmail, "_waiting", {})
+    monkeypatch.setattr(gmail, "_model_failed", False)
     yield
     app.dependency_overrides.clear()
 
@@ -52,7 +58,7 @@ def test_mail_route_answers_with_the_contract():
     assert response.status_code == 200
     body = response.json()
     assert set(body) == {"mails", "errors", "addresses"}
-    assert set(body["mails"][0]) == {"id", "mailbox", "sender", "subject", "received", "unread", "snippet"}
+    assert set(body["mails"][0]) == {"id", "mailbox", "sender", "subject", "received", "unread", "snippet", "zone"}
     # The date keeps its time zone, so the interface never guesses it.
     assert body["mails"][0]["received"].endswith("+01:00")
 

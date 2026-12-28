@@ -7,23 +7,33 @@ Two ideas keep it fast:
 
 The widget shows the unread mails by default and the read ones on demand, so both
 are fetched at once: switching between them never waits for Google.
+
+Each mail also gets a zone (shown, to check, folded) from sorting.py, when the model is
+installed. It needs the whole text, so a mail is downloaded in full once, the first time
+it is seen. Its text never changes: the zone is kept, the text is not.
 """
 
 import base64
+import logging
+import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from email.message import Message
 from email.utils import parseaddr
 from html import unescape
+from threading import Lock
 from time import sleep
 from zoneinfo import ZoneInfo
 
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 
-from hubx.models import Attachment, Mail, MailboxError, MailDetail, MailInbox
+from hubx.models import Attachment, Mail, MailboxError, MailDetail, MailInbox, Zone
 from hubx.settings import settings
+from hubx.sorting import body_text, is_installed, model_input, score_apart, zone
 from hubx.sources.gmail_auth import MailboxNotConnected, load_credentials
+
+logger = logging.getLogger(__name__)
 
 # Per mailbox: the latest unread mails, and the latest mails whether read or not.
 # Together at most 40 details in one batch; Gmail advises at most 50 requests per batch.
@@ -47,6 +57,64 @@ def connected_mailboxes() -> list[str]:
     return sorted(path.stem.removeprefix("token_") for path in settings.data_dir.glob("token_*.json"))
 
 
+# --- The zone of each mail ------------------------------------------------------
+
+# The zones already found, by mailbox and mail id. Kept in memory only: lost when HubX stops.
+_zones: dict[tuple[str, str], Zone] = {}
+# The new mails, waiting for their zone: the body, and the text the model reads.
+_waiting: dict[tuple[str, str], tuple[str, str]] = {}
+# Two windows can ask for the mails together: only one at a time starts the model.
+_model_lock = Lock()
+# Set when the model fails, so that HubX does not start it again every minute for nothing.
+_model_failed = False
+
+
+def _all_texts(part: dict, mime_type: str) -> list[str]:
+    """Every text of one type in the mail, files left out.
+
+    Not _walk, which keeps the first text only, for display: the model learned on all of them,
+    read as utf-8. See sorting.py: the text must be made the same way as in training.
+    """
+    if part.get("mimeType") == mime_type and not part.get("filename"):
+        data = part.get("body", {}).get("data", "")
+        return [base64.urlsafe_b64decode(data + "==").decode("utf-8", errors="replace")]
+    return [text for child in part.get("parts", []) for text in _all_texts(child, mime_type)]
+
+
+def _keep_text(mailbox: str, detail: dict) -> None:
+    """Put a mail downloaded in full among those waiting for a zone."""
+    payload = detail["payload"]
+    body = body_text("\n".join(_all_texts(payload, "text/plain")), "\n".join(_all_texts(payload, "text/html")))
+    text = model_input(_header(payload, "From") or "", _header(payload, "Subject") or "", body)
+    _waiting[mailbox, detail["id"]] = (body, text)
+
+
+def _sort_new_mails() -> None:
+    """Give a zone to every waiting mail, all mailboxes together: the model starts once, or not at all."""
+    global _model_failed
+    with _model_lock:
+        new = {}
+        while _waiting:
+            key, texts = _waiting.popitem()
+            # Another request may have sorted it while this one waited for its turn.
+            if key not in _zones:
+                new[key] = texts
+        if not new or _model_failed:
+            return
+        try:
+            scores = score_apart([text for _, text in new.values()])
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            # The mails are still listed, without a zone. Restarting HubX tries again.
+            # Only the kind of error is logged: its details could quote a mail.
+            logger.warning("Mails are not sorted: the model failed (%s)", type(error).__name__)
+            _model_failed = True
+            return
+        for (key, (body, _)), score in zip(new.items(), scores, strict=True):
+            _zones[key] = zone(score, body)
+
+
+# --- The list of mails ----------------------------------------------------------
+
 def _to_mail(mailbox: str, detail: dict) -> Mail:
     headers = {h["name"]: h["value"] for h in detail["payload"]["headers"]}
     # "Kraken <noreply@kraken.com>" gives ("Kraken", "noreply@kraken.com").
@@ -62,6 +130,8 @@ def _to_mail(mailbox: str, detail: dict) -> Mail:
         unread="UNREAD" in detail.get("labelIds", []),
         # Given with every answer, at no extra cost, but written as HTML: "l&#39;offre" becomes "l'offre".
         snippet=unescape(detail.get("snippet", "")),
+        # None for a mail not sorted yet, or when the model is not installed.
+        zone=_zones.get((mailbox, detail["id"])),
     )
 
 
@@ -103,7 +173,12 @@ def read_mailbox(mailbox: str) -> tuple[str, list[Mail]]:
     # and calls on_answer once per mail, with either its details or the error it got.
     # The mails Gmail refused for now are asked again, so the list sent back is always whole:
     # a partial one would make mails vanish from the widget and come back a minute later.
-    mails: list[Mail] = []
+    #
+    # A mail without a zone yet is asked in full, the others without their body. Same number of
+    # requests either way, and a minute later only the new mails are still downloaded.
+    can_sort = is_installed() and not _model_failed
+    to_sort = {i for i in ids if (mailbox, i) not in _zones} if can_sort else set()
+    details: list[dict] = []
     waiting = ids
     for pause in [0.0, *RETRY_PAUSES]:
         sleep(pause)
@@ -112,7 +187,7 @@ def read_mailbox(mailbox: str) -> tuple[str, list[Mail]]:
 
         def on_answer(request_id: str, detail: dict, error: HttpError | None) -> None:
             if error is None:
-                mails.append(_to_mail(mailbox, detail))
+                details.append(detail)
             elif error.status_code == 429 or error.status_code >= 500:
                 # A refusal for now, not an answer about the mail: asked again.
                 refused.append(request_id)
@@ -121,13 +196,18 @@ def read_mailbox(mailbox: str) -> tuple[str, list[Mail]]:
 
         batch = gmail.new_batch_http_request(callback=on_answer)
         for message_id in waiting:
+            if message_id in to_sort:
+                what = {"format": "full"}
+            else:
+                what = {"format": "metadata", "metadataHeaders": ["From", "Subject"]}
             # The mail's id as request_id: the refused ones are known by it.
-            batch.add(gmail.users().messages().get(
-                userId="me", id=message_id, format="metadata", metadataHeaders=["From", "Subject"],
-            ), request_id=message_id)
+            batch.add(gmail.users().messages().get(userId="me", id=message_id, **what), request_id=message_id)
         batch.execute()
         if not refused:
-            return address, mails
+            for detail in details:
+                if detail["id"] in to_sort:
+                    _keep_text(mailbox, detail)
+            return address, [_to_mail(mailbox, detail) for detail in details]
         waiting = refused
 
     # Still refused after every try: the mailbox shows an error rather than a list missing mails.
@@ -164,6 +244,11 @@ def read_inbox() -> MailInbox:
                 inbox.addresses[mailbox] = address
                 inbox.mails.extend(mails)
 
+    # Once every mailbox is read. A minute without a new mail starts nothing.
+    _sort_new_mails()
+    for mail in inbox.mails:
+        # The new mails were built before their zone was known.
+        mail.zone = _zones.get((mail.mailbox, mail.id))
     inbox.mails.sort(key=lambda mail: mail.received, reverse=True)
     return inbox
 

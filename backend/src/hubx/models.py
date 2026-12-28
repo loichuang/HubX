@@ -38,6 +38,10 @@ class Event(BaseModel):
     location: str | None = None
 
 
+# Where the Mail widget puts a mail: listed first, under "To check", or folded at the end.
+Zone = Literal["show", "check", "fold"]
+
+
 class Mail(BaseModel):
     """A mail of the inbox, as the Mail widget shows it: headers only, never the body."""
 
@@ -54,6 +58,8 @@ class Mail(BaseModel):
     unread: bool
     # The first words of the text, as Gmail's own list shows them. Empty if the mail has no text.
     snippet: str
+    # Given by the sorting model. None when it is not installed or failed: shown like the others.
+    zone: Zone | None = None
 
 
 class Attachment(BaseModel):

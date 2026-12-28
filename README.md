@@ -13,6 +13,7 @@ that proposes actions you approve one by one, then a finance tab.
   checks it in the Reminders app. A task can also have a deadline, kept by HubX only
 - **Calendar**: the day, the week or the month, picked from the size of the widget or by hand
 - **Mail**: the latest mails of one or several Gmail mailboxes, and a panel to read them.
+  With an optional model that runs on your Mac, mails of no interest are folded.
   Opening a mail marks it as read. HubX cannot send a mail, nor delete one for good
 - **Always up to date**: each widget reloads every minute and when you come back to the window
 - **A fixed 6×4 grid**: drag a widget from anywhere on it, resize it to any number of whole
@@ -126,6 +127,21 @@ While the Google app is in testing mode, access expires after 7 days: run the co
 publish the app.
 
 The Mail widget always reads your real mailboxes, even when tasks and events are invented.
+
+## Sort the mails (optional)
+
+Without this step, the Mail widget lists every mail the same way.
+
+A model gives each mail a score, from which `backend/src/hubx/sorting.py` puts it in one of three
+zones: shown, "To check", or folded behind a button. It averages two logistic regressions, one on
+the words (TF-IDF), one on the meaning (a multilingual MiniLM). It runs in a separate program,
+started only when a new mail arrives, so its 640 MB of memory are given back right after.
+
+The model is not in this repository: it learned from personal mails. To use your own, install the
+libraries with `.venv/bin/pip install -e ".[sorting]"` and put two files in
+`~/Library/Application Support/HubX/mail_model/`: `modele.joblib`, the pair of trained pipelines,
+and `fiche.json`, with its SHA-256 and the MiniLM revision. MiniLM must already be in the local
+Hugging Face cache: HubX never downloads it.
 
 ## Tests
 

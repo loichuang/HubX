@@ -15,6 +15,11 @@ export type View = "list" | "mailbox";
 // the wheel always moves towards the other mailboxes instead of getting stuck inside one.
 const PER_MAILBOX = 5;
 
+// The order of the zones on screen. A mail without a zone counts as shown.
+const ZONE_ORDER = { show: 0, check: 1, fold: 2 };
+const zoneOf = (mail: Mail) => mail.zone ?? "show";
+export const byZone = (a: Mail, b: Mail) => ZONE_ORDER[zoneOf(a)] - ZONE_ORDER[zoneOf(b)];
+
 // "10:32" for a mail of today, "21 Dec" for an older one, in the language of the Mac.
 function formatReceived(iso: string): string {
   const received = new Date(iso);
@@ -76,7 +81,8 @@ export function MailList({ inbox, mails, view, emptyText, selected, onOpen }: {
   selected?: Mail; // highlighted in the panel; none in the widget
   onOpen: (mail: Mail) => void;
 }) {
-  // The mailboxes unfolded by "Show more". Forgotten when the list goes away.
+  // What is unfolded: a mailbox name for its "Show more", "fold/..." for folded mails.
+  // Forgotten when the list goes away.
   const [unfolded, setUnfolded] = useState<string[]>([]);
   const toggle = (name: string) =>
     setUnfolded((previous) => (previous.includes(name) ? previous.filter((n) => n !== name) : [...previous, name]));
@@ -88,6 +94,28 @@ export function MailList({ inbox, mails, view, emptyText, selected, onOpen }: {
       selected={isSelected(mail)} onOpen={onOpen} />
   );
 
+  // The mails the model is unsure about, then those it finds of no interest, behind a button.
+  // Nothing is hidden for good: the button always says how many there are.
+  const lowerZones = (from: Mail[], key: string, showMailbox: boolean) => {
+    const toCheck = from.filter((mail) => zoneOf(mail) === "check");
+    const folded = from.filter((mail) => zoneOf(mail) === "fold");
+    const name = `fold/${key}`;
+    // Unfolded by the button, or because the arrow keys of the panel reached a folded mail.
+    const open = unfolded.includes(name) || folded.some(isSelected);
+    return (
+      <>
+        {toCheck.length > 0 && <h4 className={styles.zoneTitle}>To check · {toCheck.length}</h4>}
+        <ul className={common.list}>{toCheck.map((mail) => row(mail, showMailbox))}</ul>
+        {folded.length > 0 && (
+          <button className={styles.more} aria-expanded={open} onClick={() => toggle(name)}>
+            {open ? `Hide ${folded.length} folded` : `Show ${folded.length} folded`}
+          </button>
+        )}
+        {open && <ul className={common.list}>{folded.map((mail) => row(mail, showMailbox))}</ul>}
+      </>
+    );
+  };
+
   if (view === "list") {
     return (
       <>
@@ -95,7 +123,8 @@ export function MailList({ inbox, mails, view, emptyText, selected, onOpen }: {
           <p key={e.mailbox} className={common.error}>{capitalize(e.mailbox)}: {e.message}</p>
         ))}
         {mails.length === 0 && <p className={styles.empty}>{emptyText}</p>}
-        <ul className={common.list}>{mails.map((mail) => row(mail, true))}</ul>
+        <ul className={common.list}>{mails.filter((mail) => zoneOf(mail) === "show").map((mail) => row(mail, true))}</ul>
+        {lowerZones(mails, "", true)}
       </>
     );
   }
@@ -107,10 +136,11 @@ export function MailList({ inbox, mails, view, emptyText, selected, onOpen }: {
       {mailboxes.map((name) => {
         const failure = inbox.errors.find((e) => e.mailbox === name);
         const inBox = mails.filter((mail) => mail.mailbox === name);
+        const main = inBox.filter((mail) => zoneOf(mail) === "show");
         // Unfolded by the button, or because the arrow keys of the panel went past the fifth mail.
-        const open = unfolded.includes(name) || inBox.findIndex(isSelected) >= PER_MAILBOX;
-        const visible = open ? inBox : inBox.slice(0, PER_MAILBOX);
-        const hidden = inBox.length - PER_MAILBOX;
+        const open = unfolded.includes(name) || main.findIndex(isSelected) >= PER_MAILBOX;
+        const visible = open ? main : main.slice(0, PER_MAILBOX);
+        const hidden = main.length - PER_MAILBOX;
         return (
           <div key={name} className={styles.section}>
             <h3 className={styles.sectionTitle}>
@@ -124,6 +154,7 @@ export function MailList({ inbox, mails, view, emptyText, selected, onOpen }: {
                 {open ? "Show less" : `Show ${hidden} more`}
               </button>
             )}
+            {lowerZones(inBox, name, false)}
           </div>
         );
       })}

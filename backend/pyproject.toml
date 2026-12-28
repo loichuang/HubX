@@ -17,6 +17,8 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest", "httpx"]
+# Only to sort the mails. The versions the model was trained with: another one could change the scores.
+sorting = ["scikit-learn==1.10.0", "sentence-transformers==6.3.0"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

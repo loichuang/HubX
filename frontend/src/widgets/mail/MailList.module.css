@@ -91,6 +91,13 @@
   text-transform: none;
   color: var(--text-muted);
 }
+/* "To check · 5", above the mails the model is unsure about. */
+.zoneTitle {
+  margin: 10px 8px 4px 26px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
 /* "Show 15 more" under a mailbox: a quiet link in the accent, aligned with the mails. */
 .more {
   margin: 2px 0 0 26px;

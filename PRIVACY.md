@@ -1,6 +1,6 @@
 # Privacy policy
 
-*Last updated: 22 December 2026*
+*Last updated: 28 December 2026*
 
 HubX is a personal dashboard that runs entirely on your own Mac. It has no server, no account
 and no analytics. This page explains what it reads and where that data goes.
@@ -10,8 +10,11 @@ and no analytics. This page explains what it reads and where that data goes.
 - **Gmail**, only if you connect a mailbox yourself, with the scope
   `https://www.googleapis.com/auth/gmail.modify`:
   - HubX lists the sender, subject, date and short preview of your latest messages.
-  - It downloads the full body of a message only when you open that message in HubX, to show
-    it. Attachments are listed by name, not downloaded.
+  - It downloads the full body of a message when you open that message in HubX, to show it.
+    Attachments are listed by name, not downloaded.
+  - If you installed the optional sorting model, it also downloads the body of each listed
+    message once, to sort it. The sorting runs on your Mac. The text is kept in memory only
+    while it is being sorted, and is never written to disk.
   - The only change it makes to your mailbox is marking a message as read when you open it,
     which removes Gmail's `UNREAD` label.
   - It cannot send mail, and it never deletes, archives or moves a message.
@@ -26,7 +29,8 @@ and no analytics. This page explains what it reads and where that data goes.
   `~/Library/Application Support/HubX/`, readable by your user account alone. They never leave
   the machine and are never committed to this repository.
 - HubX does not sell, share or transfer Google user data, and does not use it for advertising
-  or to train any model.
+  or to train any model. The optional sorting model is trained outside HubX, by you, and only
+  read by HubX. It is not part of this repository.
 
 ## Google API Services
 
